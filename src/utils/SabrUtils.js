@@ -120,7 +120,9 @@ export function attachSabrAdapter(shaka, player, sabr, reloadSabr, onFailure) {
                 .catch(e => {
                     console.warn("Could not refresh the SABR streaming URL", e);
                     state = "failed";
-                    onFailure(`googlevideo did not accept the PoToken (stream protection status ${status}) and the stream could not be refreshed`);
+                    onFailure(
+                        `googlevideo did not accept the PoToken (stream protection status ${status}) and the stream could not be refreshed`,
+                    );
                 });
         } else if (state === "refreshed") {
             state = "failed";
