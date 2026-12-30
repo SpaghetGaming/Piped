@@ -863,7 +863,13 @@ async function loadVideo() {
             shakaLib,
             player,
             sabr,
-            () => fetchJson(apiUrl() + "/streams/" + videoId).then(streams => streams.sabr),
+            // no-store matters here: the backend answers /streams with Cache-Control max-age=30, so a
+            // plain fetch during the status-2 retry returns the browser-cached response - the very
+            // PoToken googlevideo just rejected - and the retry can never re-roll the attestation mint
+            () =>
+                fetchJson(apiUrl() + "/streams/" + videoId, undefined, { cache: "no-store" }).then(
+                    streams => streams.sabr,
+                ),
             onSabrFailure,
         );
         sabrAdapter = adapter;
