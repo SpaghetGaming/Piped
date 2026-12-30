@@ -477,6 +477,7 @@ import PreferenceNumberField from "./ui/PreferenceNumberField.vue";
 import PreferenceRow from "./ui/PreferenceRow.vue";
 import PreferenceSwitch from "./ui/PreferenceSwitch.vue";
 import { clearAllResumePositions } from "@/utils/ResumePositions.js";
+import { clearAllWatchPositions } from "@/utils/ServerResume.js";
 import {
     testLocalStorage,
     usePreferenceBoolean,
@@ -708,7 +709,10 @@ onMounted(async () => {
 function onChange() {
     if (!searchHistory.value) localStorage.removeItem("search_history");
     // Turning it off also forgets what was saved, as it is a record of what was watched
-    if (!resumePlayback.value) clearAllResumePositions();
+    if (!resumePlayback.value) {
+        clearAllResumePositions();
+        clearAllWatchPositions();
+    }
     minSegmentLength.value = Math.max(minSegmentLength.value || 0, 0);
     bufferingGoal.value = Math.max(bufferingGoal.value || 10, 10);
     prefetchLimit.value = Math.max(prefetchLimit.value || 0, 0);

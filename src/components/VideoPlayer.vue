@@ -80,6 +80,7 @@ import {
 } from "@/composables/usePreferences.js";
 import { apiUrl, fetchJson } from "@/composables/useApi.js";
 import { clearResumePosition, getResumePosition, saveResumePosition } from "@/utils/ResumePositions.js";
+import { deleteWatchPosition, fetchWatchPosition, pushWatchPosition } from "@/utils/ServerResume.js";
 const shakaImport = import("shaka-player/dist/shaka-player.ui.js");
 const hotkeysImport = import("hotkeys-js");
 
@@ -367,7 +368,8 @@ async function setupThumbnailTrack() {
 }
 
 // Remembers where the current video is, for resuming after the page is left or reloaded
-function saveResumePositionNow() {
+// `force` skips the server mirror's rate limit (pausing, leaving the page, first sync)
+function saveResumePositionNow(force = false) {
     // Before the initial seek, currentTime is still 0 (or the previous video's) and would overwrite the saved spot
     if (!getPreferenceBoolean("resumePlayback", true)) return;
     if (!initialSeekComplete.value || destroying.value || !props.video.id) return;
@@ -380,8 +382,12 @@ function saveResumePositionNow() {
     const duration = el.duration || props.video.duration;
     if (el.ended || (duration && el.currentTime >= duration * 0.9) || el.currentTime < 5) {
         clearResumePosition(props.video.id);
+        deleteWatchPosition(props.video.id, { force });
     } else {
         saveResumePosition(props.video.id, el.currentTime);
+        // Logged-in users also get it on the server, so other devices can resume; anonymous
+        // calls no-op
+        pushWatchPosition(props.video.id, el.currentTime, { force });
     }
 }
 
@@ -588,7 +594,7 @@ async function setPlayerAttrs(localPlayer, el, uri, mime, shaka, onLoadError, re
         });
     }
 
-    // Otherwise, where this browser left off last time
+    // Otherwise, where this account (logged in) or this browser (anonymous) left off last time
     if (
         getPreferenceBoolean("resumePlayback", true) &&
         !startTime &&
@@ -597,7 +603,19 @@ async function setPlayerAttrs(localPlayer, el, uri, mime, shaka, onLoadError, re
         !props.video.livestream &&
         !props.isEmbed
     ) {
-        const saved = getResumePosition(props.video.id);
+        let saved = getResumePosition(props.video.id);
+
+        const onServer = await fetchWatchPosition(props.video.id);
+        if (onServer) {
+            // The server knows every device, so it wins over this browser's copy
+            saved = onServer;
+            saveResumePosition(props.video.id, onServer);
+        } else if (saved) {
+            // A place from before server resume existed, or one the mirror never reached:
+            // push it up so other devices can pick it up
+            pushWatchPosition(props.video.id, saved, { force: true });
+        }
+
         if (saved && !(props.video.duration && saved >= props.video.duration * 0.9)) startTime = saved;
     }
 
@@ -999,7 +1017,10 @@ async function loadVideo() {
         el.addEventListener("pause", saveResumePositionNow);
 
         el.addEventListener("ended", () => {
-            if (props.video.id && getPreferenceBoolean("resumePlayback", true)) clearResumePosition(props.video.id);
+            if (props.video.id && getPreferenceBoolean("resumePlayback", true)) {
+                clearResumePosition(props.video.id);
+                deleteWatchPosition(props.video.id, { force: true });
+            }
             emit("ended");
         });
     }
@@ -1186,13 +1207,13 @@ onActivated(() => {
 
 onDeactivated(() => {
     // Leaving the watch page within the app
-    saveResumePositionNow();
+    saveResumePositionNow(true);
     destroying.value = true;
     destroy(true);
 });
 
 onUnmounted(() => {
-    saveResumePositionNow();
+    saveResumePositionNow(true);
     window.removeEventListener("pagehide", saveResumePositionNow);
     destroying.value = true;
     destroy(true);
