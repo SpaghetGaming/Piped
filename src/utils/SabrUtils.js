@@ -105,12 +105,28 @@ export function attachSabrAdapter(shaka, player, sabr, reloadSabr, onFailure) {
         }
     };
 
-    // Without an accepted PoToken, googlevideo only serves the first minute (status 2) or nothing (3),
-    // and a fresh streaming URL doesn't change that, so give up on SABR right away
+    // Without an accepted PoToken, googlevideo only serves the first minute (status 2) or nothing (3).
+    // Acceptance is decided per minted token, and a mint that Google scores as weak can succeed on a
+    // later one, so retry once with a fresh streaming URL and a newly minted PoToken before giving up.
     const onUnattested = status => {
-        if (state === "failed") return;
-        state = "failed";
-        onFailure(`googlevideo did not accept the PoToken (stream protection status ${status})`);
+        if (state === "ok") {
+            state = "refreshing";
+            reloadSabr()
+                .then(info => {
+                    if (!info) throw new Error("No SABR info after reloading the video");
+                    useSabrInfo(info);
+                    state = "refreshed";
+                })
+                .catch(e => {
+                    console.warn("Could not refresh the SABR streaming URL", e);
+                    state = "failed";
+                    onFailure(`googlevideo did not accept the PoToken (stream protection status ${status}) and the stream could not be refreshed`);
+                });
+        } else if (state === "refreshed") {
+            state = "failed";
+            onFailure(`googlevideo did not accept the PoToken (stream protection status ${status})`);
+        }
+        // While a refresh is in flight ("refreshing"), let it finish; its next responses re-check status.
     };
 
     const adapter = new SabrStreamingAdapter({

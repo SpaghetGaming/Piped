@@ -369,7 +369,7 @@ async function setupThumbnailTrack() {
 // Remembers where the current video is, for resuming after the page is left or reloaded
 function saveResumePositionNow() {
     // Before the initial seek, currentTime is still 0 (or the previous video's) and would overwrite the saved spot
-    if (!getPreferenceBoolean("resumePlayback", false)) return;
+    if (!getPreferenceBoolean("resumePlayback", true)) return;
     if (!initialSeekComplete.value || destroying.value || !props.video.id) return;
     if (props.video.livestream || props.isEmbed) return;
 
@@ -590,7 +590,7 @@ async function setPlayerAttrs(localPlayer, el, uri, mime, shaka, onLoadError, re
 
     // Otherwise, where this browser left off last time
     if (
-        getPreferenceBoolean("resumePlayback", false) &&
+        getPreferenceBoolean("resumePlayback", true) &&
         !startTime &&
         !resume &&
         !time &&
@@ -993,7 +993,7 @@ async function loadVideo() {
         el.addEventListener("pause", saveResumePositionNow);
 
         el.addEventListener("ended", () => {
-            if (props.video.id && getPreferenceBoolean("resumePlayback", false)) clearResumePosition(props.video.id);
+            if (props.video.id && getPreferenceBoolean("resumePlayback", true)) clearResumePosition(props.video.id);
             emit("ended");
         });
     }
