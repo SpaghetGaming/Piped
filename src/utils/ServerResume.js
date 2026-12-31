@@ -4,6 +4,7 @@
 //
 // The backend keys positions by account (the playstate table) and authenticates with the
 // same session token the feed and subscriptions already send in the Authorization header.
+// (rev2: rebuilt so the precache manifest moves after the entrypoint API-rewrite fix)
 import { authApiUrl, getAuthToken } from "../composables/useApi.js";
 
 // The player saves every 3 s; the server only needs every so often, and every save
@@ -11,7 +12,7 @@ import { authApiUrl, getAuthToken } from "../composables/useApi.js";
 const MIN_PUSH_INTERVAL_MS = 10_000;
 
 // Resume reads happen before the first seek, so give up quickly and fall back to local
-const FETCH_TIMEOUT_MS = 4_000;
+const FETCH_TIMEOUT_MS = 5_000;
 
 const lastPushAt = new Map(); // videoId -> when it was last reported
 
